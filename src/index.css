@@ -15,10 +15,10 @@
   
   --border-color: #e2e8f0;
   
-  --color-blue-primary: #312e81;     /* Deep Indigo */
-  --color-blue-secondary: #4f46e5;   /* Accent Indigo */
+  --color-blue-primary: #312e81;     /* Deep Indigo (Header color) */
+  --color-blue-secondary: #312e81;   /* Equal to Header color (#312e81) */
   --color-blue-light: #e0e7ff;       /* Light Indigo tint */
-  --color-blue-hover: #4338ca;
+  --color-blue-hover: #1e1b4b;       /* Darker hover state */
   
   --color-orange-accent: #0d9488;    /* Teal brand accent */
   --color-orange-hover: #0f766e;
@@ -62,8 +62,8 @@ html.dark {
   
   --border-color: #1f2937;
   
-  --color-blue-primary: #a5b4fc;     /* Soft Indigo */
-  --color-blue-secondary: #818cf8;
+  --color-blue-primary: #a5b4fc;     /* Soft Indigo (Header color) */
+  --color-blue-secondary: #a5b4fc;   /* Equal to Header color (#a5b4fc) */
   --color-blue-light: #312e81;
   --color-blue-hover: #c7d2fe;
   

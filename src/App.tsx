@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { PaymentCalendar } from './components/PaymentCalendar';
 import { DataTable } from './components/DataTable';
+import { OrdenesPagoPendientes } from './components/OrdenesPagoPendientes';
 import {
   FileText,
   DollarSign,
@@ -32,6 +33,206 @@ function App() {
   const [maxComplementosMode, setMaxComplementosMode] = useState<'empresa' | 'unlimited' | 'custom' | null>(null);
   const [isProviderActive, setIsProviderActive] = useState<boolean>(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+
+  // EFOS / Listado Webhook state for Super Usuario (consumes http://localhost:5678/webhook/getList)
+  const [efosWebhookData, setEfosWebhookData] = useState<{
+    presunto: string | number;
+    definitivo: string | number;
+    desvirtuado: string | number;
+    favorable: string | number;
+    listado: string | number;
+    ultimaActualizacionEfos: string;
+    ultimaActualizacionListado: string;
+    loading: boolean;
+    error: string | null;
+  }>({
+    presunto: '-',
+    definitivo: '-',
+    desvirtuado: '-',
+    favorable: '-',
+    listado: '-',
+    ultimaActualizacionEfos: '-',
+    ultimaActualizacionListado: '-',
+    loading: true,
+    error: null
+  });
+
+  const fetchEfosWebhookData = async () => {
+    setEfosWebhookData(prev => ({ ...prev, loading: true, error: null }));
+    try {
+      const response = await fetch('https://n8n.albapesamascotas.net/webhook/getList');
+      if (!response.ok) {
+        throw new Error(`Error HTTP: ${response.status}`);
+      }
+      const data = await response.json();
+      const item = Array.isArray(data) ? (data[0] || {}) : data;
+      const resumen = item.resumen || item;
+      const porTipo = resumen.por_tipo || resumen.porTipo || item.por_tipo || item.porTipo || item;
+
+      // Helper to format number with commas or return as string
+      const formatNumber = (num: any): string => {
+        if (num === null || num === undefined || num === '-') return '-';
+        const n = typeof num === 'number' ? num : Number(String(num).replace(/,/g, ''));
+        return !isNaN(n) ? n.toLocaleString('en-US') : String(num);
+      };
+
+      const presuntoVal = formatNumber(porTipo.Presunto ?? porTipo.presunto ?? item.Presunto ?? item.presunto ?? '-');
+      const definitivoVal = formatNumber(porTipo.Definitivo ?? porTipo.definitivo ?? item.Definitivo ?? item.definitivo ?? '-');
+      const desvirtuadoVal = formatNumber(porTipo.Desvirtuado ?? porTipo.desvirtuado ?? item.Desvirtuado ?? item.desvirtuado ?? '-');
+      const favorableVal = formatNumber(porTipo["Sentencia Favorable"] ?? porTipo.favorable ?? item["Sentencia Favorable"] ?? item.favorable ?? '-');
+
+      // If explicit total is not provided, calculate sum of categories when flat
+      const calculatedSum = (typeof porTipo.Definitivo === 'number' || typeof item.Definitivo === 'number')
+        ? (Number(porTipo["Sentencia Favorable"] ?? item["Sentencia Favorable"] ?? 0) +
+          Number(porTipo.Desvirtuado ?? item.Desvirtuado ?? 0) +
+          Number(porTipo.Definitivo ?? item.Definitivo ?? 0) +
+          Number(porTipo.Presunto ?? item.Presunto ?? 0) +
+          Number(porTipo["No Especificado"] ?? item["No Especificado"] ?? 0))
+        : null;
+
+      const listadoRaw = resumen.total ?? resumen.listado ?? item.total ?? item.listado ?? (calculatedSum !== null && calculatedSum > 0 ? calculatedSum : null) ?? '-';
+      const listadoVal = formatNumber(listadoRaw);
+
+      let fechaVal = item.fechaEfos ?? item.ultimaActualizacionEfos ?? resumen.fecha ?? item.fecha;
+      if (!fechaVal && typeof item.mensaje === 'string' && item.mensaje.toLowerCase().includes('fecha')) {
+        fechaVal = item.mensaje.replace(/^[Hh]ora y fecha de la consulta:\s*/i, '').trim();
+      }
+      if (!fechaVal) {
+        fechaVal = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      }
+
+      setEfosWebhookData({
+        presunto: presuntoVal,
+        definitivo: definitivoVal,
+        desvirtuado: desvirtuadoVal,
+        favorable: favorableVal,
+        listado: listadoVal,
+        ultimaActualizacionEfos: fechaVal,
+        ultimaActualizacionListado: fechaVal,
+        loading: false,
+        error: item.error && item.mensaje ? `Aviso del webhook: ${item.mensaje}` : null
+      });
+    } catch (err: any) {
+      console.error('Error al consumir webhook de EFOS/Listado:', err);
+      setEfosWebhookData({
+        presunto: '-',
+        definitivo: '-',
+        desvirtuado: '-',
+        favorable: '-',
+        listado: '-',
+        ultimaActualizacionEfos: '-',
+        ultimaActualizacionListado: '-',
+        loading: false,
+        error: 'No se pudieron obtener los datos desde el webhook'
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (userRole === 'super_usuario') {
+      fetchEfosWebhookData();
+    }
+  }, [userRole]);
+
+  // Webhook Search RFC state for Super Usuario (consumes https://n8n.albapesamascotas.net/webhook/searchRFC)
+  const [rfcSearchInput, setRfcSearchInput] = useState<string>('');
+  const [rfcSearchStatus, setRfcSearchStatus] = useState<{
+    loading: boolean;
+    result: any | null;
+    error: string | null;
+  }>({
+    loading: false,
+    result: null,
+    error: null
+  });
+
+  const handleVerifyRFC = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanRfc = rfcSearchInput.trim().toUpperCase();
+    if (!cleanRfc) {
+      alert('Por favor ingresa un RFC para verificar.');
+      return;
+    }
+    setRfcSearchStatus({ loading: true, result: null, error: null });
+    try {
+      const response = await fetch('https://n8n.albapesamascotas.net/webhook/searchRFC', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rfc: cleanRfc,
+          RFC: cleanRfc,
+          buscar: cleanRfc,
+          query: cleanRfc
+        })
+      });
+      if (!response.ok) {
+        throw new Error(`Error HTTP: ${response.status}`);
+      }
+      const data = await response.json();
+      setRfcSearchStatus({ loading: false, result: data, error: null });
+    } catch (err: any) {
+      console.error('Error al verificar RFC en webhook:', err);
+      setRfcSearchStatus({
+        loading: false,
+        result: null,
+        error: 'No se pudo conectar con el webhook del buscador RFC'
+      });
+    }
+  };
+
+  const getEfosResultTheme = (result: any) => {
+    if (!result) return { color: 'var(--color-blue-secondary)', bg: 'var(--bg-secondary)', border: 'var(--border-color)', badgeBg: 'var(--bg-card)', label: 'Resultado', description: '' };
+    const str = typeof result === 'object' ? JSON.stringify(result).toLowerCase() : String(result).toLowerCase();
+
+    if (str.includes('definitivo')) {
+      return {
+        color: '#ef4444',
+        bg: 'rgba(239, 68, 68, 0.08)',
+        border: 'rgba(239, 68, 68, 0.4)',
+        badgeBg: 'rgba(239, 68, 68, 0.14)',
+        label: 'Definitivo',
+        description: 'Resolutivo en tu contra. El SAT determinó formalmente que la irregularidad sí existió y que el crédito o la sanción ha quedado firme.'
+      };
+    }
+    if (str.includes('presunto')) {
+      return {
+        color: '#f59e0b',
+        bg: 'rgba(245, 158, 11, 0.08)',
+        border: 'rgba(245, 158, 11, 0.4)',
+        badgeBg: 'rgba(245, 158, 11, 0.14)',
+        label: 'Presunto',
+        description: 'Monto o supuesto en duda/sospecha. Punto de partida donde el SAT presupone que existe una omisión o irregularidad, sin ser decisión final.'
+      };
+    }
+    if (str.includes('desvirtuado')) {
+      return {
+        color: '#0284c7',
+        bg: 'rgba(2, 132, 199, 0.08)',
+        border: 'rgba(2, 132, 199, 0.4)',
+        badgeBg: 'rgba(2, 132, 199, 0.14)',
+        label: 'Desvirtuado 🎉',
+        description: '¡EL BUENO! Presentaste las pruebas y argumentos necesarios para demostrar que las observaciones del SAT estaban equivocadas. Queda sin efecto a tu favor.'
+      };
+    }
+    if (str.includes('favorable') || str.includes('sentencia')) {
+      return {
+        color: '#10b981',
+        bg: 'rgba(16, 185, 129, 0.08)',
+        border: 'rgba(16, 185, 129, 0.4)',
+        badgeBg: 'rgba(16, 185, 129, 0.14)',
+        label: 'Favorable',
+        description: 'Saldos a favor o resoluciones donde el SAT autorizó alguna devolución, compensación o créditos a favor del contribuyente dentro del expediente.'
+      };
+    }
+    return {
+      color: 'var(--color-blue-secondary)',
+      bg: 'var(--bg-secondary)',
+      border: 'var(--border-color)',
+      badgeBg: 'var(--bg-card)',
+      label: 'Resultado de Verificación',
+      description: ''
+    };
+  };
 
   // Toggle dark mode class on html tag
   useEffect(() => {
@@ -346,78 +547,274 @@ function App() {
           return (
             <div className="dashboard-view animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {/* Verificación rápida Widget */}
-              <div className="calendar-card animate-fade-in" style={{ padding: '20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
-                  <div style={{ backgroundColor: 'var(--color-blue-secondary)', borderRadius: '6px', padding: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <ShieldCheck size={18} style={{ color: '#ffffff' }} />
+              <div className="calendar-card animate-fade-in" style={{ padding: '24px', marginBottom: '20px', border: '1px solid var(--border-color)', borderRadius: '14px', position: 'relative', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px', borderBottom: '1px solid var(--border-color)', paddingBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ backgroundColor: 'var(--color-blue-secondary)', borderRadius: '10px', padding: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(79, 70, 229, 0.25)' }}>
+                      <ShieldCheck size={20} style={{ color: '#ffffff' }} />
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Verificación rápida</h2>
+                        <span style={{ fontSize: '11px', backgroundColor: 'rgba(79, 70, 229, 0.12)', color: 'var(--color-blue-secondary)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>Sincronización en tiempo actual</span>
+                      </div>
+                      <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>Verifica tus proveedores en la lista de EFOS y No localizados</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Verificación rápida</h2>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>Verifica tus proveedores en la lista de EFOS y No localizados</p>
-                  </div>
+                  <button
+                    onClick={fetchEfosWebhookData}
+                    disabled={efosWebhookData.loading}
+                    title="Sincronizar con https://n8n.albapesamascotas.net/webhook/getList"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '7px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-secondary)',
+                      color: 'var(--text-primary)',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: efosWebhookData.loading ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
+                    }}
+                  >
+                    <span>{efosWebhookData.loading ? '🔄' : '⚡'}</span>
+                    <span>{efosWebhookData.loading ? 'Actualizando...' : 'Actualizar datos'}</span>
+                  </button>
                 </div>
 
-                <div className="super-user-top-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.5fr', gap: '20px', alignItems: 'center' }}>
+                {efosWebhookData.error && (
+                  <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', marginBottom: '16px', fontWeight: 500 }}>
+                    ⚠️ {efosWebhookData.error}
+                  </div>
+                )}
+
+                <div className="super-user-top-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(330px, 1.5fr) minmax(200px, 1fr) minmax(310px, 1.3fr)', gap: '20px', alignItems: 'stretch' }}>
                   {/* EFOS */}
-                  <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '20px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>EFOS</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginBottom: '10px' }}>Última actualización: 31 de may. de 2026</span>
-                    <div style={{ display: 'flex', gap: '30px' }}>
-                      <div>
-                        <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>739</span>
-                        <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>Presunto</span>
+                  <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '16px 18px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', display: 'block', letterSpacing: '0.3px' }}>EFOS</span>
+                        {efosWebhookData.loading && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(79, 70, 229, 0.3)', borderTopColor: 'var(--color-blue-secondary)', borderRadius: '50%' }}></div>
+                            <span style={{ fontSize: '11px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>Cargando...</span>
+                          </div>
+                        )}
                       </div>
-                      <div>
-                        <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>11,676</span>
-                        <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>Definitivo</span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>Última actualización: {efosWebhookData.ultimaActualizacionEfos}</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px 14px', paddingTop: '4px' }}>
+                      {/* Presunto */}
+                      <div title="Supuesto en duda o sospecha. El SAT presupone una omisión o irregularidad, pero aún no es decisión final." style={{ cursor: 'help' }}>
+                        {efosWebhookData.loading ? (
+                          <div className="skeleton-pulse" style={{ width: '64px', height: '26px', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderRadius: '6px', marginBottom: '3px', border: '1px dashed rgba(245, 158, 11, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(245, 158, 11, 0.3)', borderTopColor: '#f59e0b', borderRadius: '50%' }}></div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '22px', fontWeight: 800, color: '#f59e0b', display: 'block', lineHeight: 1.1 }}>{efosWebhookData.presunto}</span>
+                        )}
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Presunto</span>
+                      </div>
+
+                      {/* Definitivo */}
+                      <div title="Resolutivo en tu contra. El SAT determinó formalmente que la irregularidad sí existió y que el crédito o sanción ha quedado firme." style={{ cursor: 'help' }}>
+                        {efosWebhookData.loading ? (
+                          <div className="skeleton-pulse" style={{ width: '64px', height: '26px', backgroundColor: 'rgba(239, 68, 68, 0.15)', borderRadius: '6px', marginBottom: '3px', border: '1px dashed rgba(239, 68, 68, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(239, 68, 68, 0.3)', borderTopColor: '#ef4444', borderRadius: '50%' }}></div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '22px', fontWeight: 800, color: '#ef4444', display: 'block', lineHeight: 1.1 }}>{efosWebhookData.definitivo}</span>
+                        )}
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Definitivo</span>
+                      </div>
+
+                      {/* Desvirtuado */}
+                      <div title="¡EL BUENO! Presentaste las pruebas y argumentos necesarios para demostrar que las observaciones del SAT estaban equivocadas. Queda sin efecto a tu favor." style={{ cursor: 'help' }}>
+                        {efosWebhookData.loading ? (
+                          <div className="skeleton-pulse" style={{ width: '64px', height: '26px', backgroundColor: 'rgba(2, 132, 199, 0.15)', borderRadius: '6px', marginBottom: '3px', border: '1px dashed rgba(2, 132, 199, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(2, 132, 199, 0.3)', borderTopColor: '#0284c7', borderRadius: '50%' }}></div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '22px', fontWeight: 800, color: '#0284c7', display: 'block', lineHeight: 1.1 }}>{efosWebhookData.desvirtuado}</span>
+                        )}
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Desvirtuado 🎉</span>
+                      </div>
+
+                      {/* Favorable */}
+                      <div title="Saldos a favor o resoluciones donde el SAT autorizó alguna devolución, compensación o créditos a favor del contribuyente dentro del expediente." style={{ cursor: 'help' }}>
+                        {efosWebhookData.loading ? (
+                          <div className="skeleton-pulse" style={{ width: '64px', height: '26px', backgroundColor: 'rgba(16, 185, 129, 0.15)', borderRadius: '6px', marginBottom: '3px', border: '1px dashed rgba(16, 185, 129, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(16, 185, 129, 0.3)', borderTopColor: '#10b981', borderRadius: '50%' }}></div>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '22px', fontWeight: 800, color: '#10b981', display: 'block', lineHeight: 1.1 }}>{efosWebhookData.favorable}</span>
+                        )}
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Favorable</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* LISTADO ART. 69 CFF */}
-                  <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '20px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>LISTADO ART. 69 CFF</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginBottom: '10px' }}>Última actualización: 1 de abr. de 2026</span>
-                    <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>53,376</span>
+                  {/* LISTADO ART. 69 */}
+                  <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '16px 18px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', display: 'block', letterSpacing: '0.3px' }}>LISTADO ART. 69</span>
+                        {efosWebhookData.loading && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <div className="loader-spin" style={{ width: '12px', height: '12px', border: '2px solid rgba(79, 70, 229, 0.3)', borderTopColor: 'var(--color-blue-secondary)', borderRadius: '50%' }}></div>
+                            <span style={{ fontSize: '11px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>Cargando...</span>
+                          </div>
+                        )}
+                      </div>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>Última actualización: {efosWebhookData.ultimaActualizacionListado}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, paddingTop: '4px' }}>
+                      {efosWebhookData.loading ? (
+                        <div className="skeleton-pulse" style={{ width: '90px', height: '32px', backgroundColor: 'rgba(79, 70, 229, 0.15)', borderRadius: '6px', border: '1px dashed rgba(79, 70, 229, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <div className="loader-spin" style={{ width: '16px', height: '16px', border: '2.5px solid rgba(79, 70, 229, 0.3)', borderTopColor: 'var(--color-blue-secondary)', borderRadius: '50%' }}></div>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: '32px', fontWeight: 800, color: 'var(--color-blue-secondary)', display: 'block', lineHeight: 1.1 }}>{efosWebhookData.listado}</span>
+                      )}
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, marginTop: '4px' }}>Total de registros en listado</span>
+                    </div>
                   </div>
 
                   {/* RFC Verification Input */}
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Verificar RFC</label>
-                      <input 
-                        type="text" 
-                        placeholder="RFC *" 
+                  <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '16px 18px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px' }}>
+                    <label style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 700 }}>Verificar RFC</label>
+                    <form onSubmit={handleVerifyRFC} style={{ display: 'flex', gap: '10px' }}>
+                      <input
+                        type="text"
+                        placeholder="RFC *"
                         required
-                        style={{ 
-                          width: '100%', 
-                          padding: '10px 12px', 
-                          border: '1px solid var(--border-color)', 
-                          borderRadius: '8px', 
-                          fontSize: '14px', 
-                          backgroundColor: 'var(--bg-card)', 
-                          color: 'var(--text-primary)' 
-                        }} 
+                        value={rfcSearchInput}
+                        onChange={(e) => setRfcSearchInput(e.target.value.toUpperCase())}
+                        style={{
+                          flex: 1,
+                          padding: '11px 14px',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          backgroundColor: 'var(--bg-card)',
+                          color: 'var(--text-primary)',
+                          fontWeight: 500
+                        }}
                       />
-                    </div>
-                    <button 
-                      style={{ 
-                        backgroundColor: 'var(--color-blue-secondary)', 
-                        color: '#ffffff', 
-                        border: 'none', 
-                        borderRadius: '8px', 
-                        padding: '10px 20px', 
-                        fontWeight: 600, 
-                        fontSize: '14px', 
-                        cursor: 'pointer',
-                        height: '42px'
-                      }}
-                      onClick={() => alert('Verificando RFC...')}
-                    >
-                      Verificar
-                    </button>
+                      <button
+                        type="submit"
+                        disabled={rfcSearchStatus.loading}
+                        style={{
+                          backgroundColor: 'var(--color-blue-secondary)',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0 22px',
+                          fontWeight: 600,
+                          fontSize: '14px',
+                          cursor: rfcSearchStatus.loading ? 'not-allowed' : 'pointer',
+                          height: '42px',
+                          boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
+                          transition: 'all 0.2s ease',
+                          whiteSpace: 'nowrap',
+                          opacity: rfcSearchStatus.loading ? 0.7 : 1
+                        }}
+                      >
+                        {rfcSearchStatus.loading ? 'Verificando...' : 'Verificar'}
+                      </button>
+                    </form>
                   </div>
                 </div>
+
+                {/* RFC Search Result / Error Card */}
+                {(rfcSearchStatus.error || rfcSearchStatus.result) && (() => {
+                  const theme = getEfosResultTheme(rfcSearchStatus.result);
+                  return (
+                    <div className="animate-fade-in" style={{ marginTop: '20px', padding: '18px 20px', borderRadius: '12px', backgroundColor: theme.bg, border: `1.5px solid ${theme.border}`, display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: '0 4px 15px rgba(0,0,0,0.05)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${theme.border}`, paddingBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '20px' }}>🔍</span>
+                          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Búsqueda RFC: <span style={{ color: theme.color, fontWeight: 800 }}>{rfcSearchInput || 'RFC'}</span>
+                          </span>
+                          {rfcSearchStatus.result && (
+                            <span style={{ fontSize: '11px', backgroundColor: theme.badgeBg, color: theme.color, padding: '3px 10px', borderRadius: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', border: `1px solid ${theme.border}` }}>
+                              {theme.label}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => setRfcSearchStatus({ loading: false, result: null, error: null })}
+                          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '18px', padding: '2px 8px' }}
+                          title="Cerrar resultado"
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {theme.description && (
+                        <div style={{ padding: '10px 14px', backgroundColor: 'var(--bg-card)', borderRadius: '8px', borderLeft: `4px solid ${theme.color}`, fontSize: '12.5px', lineHeight: 1.5, color: 'var(--text-primary)', border: `1px solid ${theme.border}`, borderLeftWidth: '4px' }}>
+                          <strong style={{ color: theme.color, display: 'block', marginBottom: '2px' }}>{theme.label.replace(' 🎉', '')}:</strong>
+                          {theme.description}
+                        </div>
+                      )}
+
+                      {rfcSearchStatus.error && (
+                        <div style={{ color: '#ef4444', fontSize: '13px', fontWeight: 500, padding: '10px', backgroundColor: 'rgba(239, 68, 68, 0.12)', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                          ⚠️ {rfcSearchStatus.error}
+                        </div>
+                      )}
+
+                      {rfcSearchStatus.result && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: 'var(--text-primary)' }}>
+                          {typeof rfcSearchStatus.result === 'object' && !Array.isArray(rfcSearchStatus.result) ? (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginTop: '4px' }}>
+                              {Object.entries(rfcSearchStatus.result).map(([key, value]) => (
+                                <div key={key} style={{ backgroundColor: 'var(--bg-card)', padding: '12px 14px', borderRadius: '8px', border: `1px solid ${theme.border}`, boxShadow: '0 2px 5px rgba(0,0,0,0.02)' }}>
+                                  <span style={{ fontSize: '11px', color: theme.color, textTransform: 'uppercase', fontWeight: 800, display: 'block', marginBottom: '4px' }}>{key}</span>
+                                  <span style={{ fontSize: '14px', fontWeight: 600, color: key.toLowerCase().includes('error') ? '#ef4444' : 'var(--text-primary)', wordBreak: 'break-word' }}>
+                                    {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : Array.isArray(rfcSearchStatus.result) ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              {rfcSearchStatus.result.length === 0 ? (
+                                <span style={{ color: 'var(--text-muted)' }}>No se encontraron coincidencias para este RFC en la base de datos.</span>
+                              ) : (
+                                rfcSearchStatus.result.map((item: any, idx: number) => (
+                                  <div key={idx} style={{ backgroundColor: 'var(--bg-card)', padding: '14px', borderRadius: '8px', border: `1px solid ${theme.border}`, boxShadow: '0 2px 5px rgba(0,0,0,0.02)' }}>
+                                    {typeof item === 'object' ? (
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                                        {Object.entries(item).map(([k, v]) => (
+                                          <div key={k}>
+                                            <span style={{ fontSize: '11px', color: theme.color, fontWeight: 800, textTransform: 'uppercase', display: 'block' }}>{k}</span>
+                                            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span style={{ fontSize: '14px' }}>{String(item)}</span>
+                                    )}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ backgroundColor: 'var(--bg-card)', padding: '12px 16px', borderRadius: '8px', border: `1px solid ${theme.border}`, fontWeight: 600 }}>
+                              {String(rfcSearchStatus.result)}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Calendario de pagos Widget */}
@@ -498,7 +895,7 @@ function App() {
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <button 
+                <button
                   onClick={() => setIsAddModalOpen(true)}
                   style={{ backgroundColor: 'var(--color-blue-secondary)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                 >
@@ -519,18 +916,18 @@ function App() {
             {/* Filter Bar */}
             <div className="calendar-card admin-filter-bar" style={{ padding: '15px 20px', display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px' }}>
               <div style={{ flex: 1, position: 'relative' }}>
-                <input 
-                  type="text" 
-                  placeholder="Filtrar" 
-                  style={{ 
-                    width: '100%', 
-                    padding: '8px 12px', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '6px', 
-                    fontSize: '14px', 
-                    backgroundColor: 'var(--bg-card)', 
-                    color: 'var(--text-primary)' 
-                  }} 
+                <input
+                  type="text"
+                  placeholder="Filtrar"
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '6px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                  }}
                 />
               </div>
 
@@ -625,6 +1022,40 @@ function App() {
               </div>
             </div>
             <DataTable type="facturas" workspace={selectedWorkspace} />
+          </div>
+        );
+
+      case 'ordenes-pago-su':
+      case 'ordenes-pago-pendientes':
+        return (
+          <div className="view-container animate-fade-in">
+            <OrdenesPagoPendientes workspace={selectedWorkspace} />
+          </div>
+        );
+
+      case 'ordenes-pago-ejecucion':
+        return (
+          <div className="view-container animate-fade-in">
+            <div className="view-header">
+              <div>
+                <h2>Órdenes de Pago - En Ejecución</h2>
+                <p className="view-sub">Monitoreo de órdenes de pago en proceso de transferencia bancaria.</p>
+              </div>
+            </div>
+            <DataTable type="pagos" workspace={selectedWorkspace} />
+          </div>
+        );
+
+      case 'ordenes-pago-archivo':
+        return (
+          <div className="view-container animate-fade-in">
+            <div className="view-header">
+              <div>
+                <h2>Órdenes de Pago - Archivo</h2>
+                <p className="view-sub">Historial de órdenes de pago finalizadas y archivadas.</p>
+              </div>
+            </div>
+            <DataTable type="pagos" workspace={selectedWorkspace} />
           </div>
         );
 
@@ -755,12 +1186,12 @@ function App() {
   return (
     <div className="app-container">
       {/* Top Header */}
-      <Header 
-        darkMode={darkMode} 
-        setDarkMode={setDarkMode} 
-        userName={userName} 
-        userRole={userRole} 
-        setUserRole={setUserRole} 
+      <Header
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        userName={userName}
+        userRole={userRole}
+        setUserRole={setUserRole}
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
       />
 
@@ -768,8 +1199,8 @@ function App() {
       <div className="app-body">
         {/* Mobile Sidebar Backdrop */}
         {isMobileSidebarOpen && (
-          <div 
-            className="mobile-sidebar-backdrop" 
+          <div
+            className="mobile-sidebar-backdrop"
             onClick={() => setIsMobileSidebarOpen(false)}
           />
         )}
@@ -835,11 +1266,11 @@ function App() {
                   height: '20px',
                   cursor: 'pointer'
                 }}>
-                  <input 
-                    type="checkbox" 
-                    checked={isProviderActive} 
-                    onChange={() => setIsProviderActive(!isProviderActive)} 
-                    style={{ opacity: 0, width: 0, height: 0 }} 
+                  <input
+                    type="checkbox"
+                    checked={isProviderActive}
+                    onChange={() => setIsProviderActive(!isProviderActive)}
+                    style={{ opacity: 0, width: 0, height: 0 }}
                   />
                   <span style={{
                     position: 'absolute',
@@ -865,40 +1296,40 @@ function App() {
 
             {/* Modal Body Form */}
             <form onSubmit={(e) => { e.preventDefault(); setIsAddModalOpen(false); }} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              
+
               {/* Razón Social */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Razón social *</label>
-                <input 
-                  type="text" 
-                  required 
-                  style={{ 
-                    width: '100%', 
-                    padding: '10px 12px', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '8px', 
-                    fontSize: '14px', 
-                    backgroundColor: 'var(--bg-card)', 
-                    color: 'var(--text-primary)' 
-                  }} 
+                <input
+                  type="text"
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                  }}
                 />
               </div>
 
               {/* RFC */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>RFC *</label>
-                <input 
-                  type="text" 
-                  required 
-                  style={{ 
-                    width: '100%', 
-                    padding: '10px 12px', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '8px', 
-                    fontSize: '14px', 
-                    backgroundColor: 'var(--bg-card)', 
-                    color: 'var(--text-primary)' 
-                  }} 
+                <input
+                  type="text"
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                  }}
                 />
               </div>
 
@@ -908,6 +1339,9 @@ function App() {
                 <div style={{ position: 'relative' }}>
                   <select style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', appearance: 'none' }}>
                     <option>Seleccionar</option>
+                    <option>Regular</option>
+                    <option>Agente aduanal</option>
+                    <option>Foráneo</option>
                   </select>
                   <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-muted)', fontSize: '10px' }}>▼</div>
                 </div>
@@ -918,7 +1352,7 @@ function App() {
                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>País *</label>
                 <div style={{ position: 'relative' }}>
                   <select style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', appearance: 'none' }}>
-                    <option>Seleccionar</option>
+                    <option>México</option>
                   </select>
                   <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-muted)', fontSize: '10px' }}>▼</div>
                 </div>
@@ -938,34 +1372,34 @@ function App() {
               {/* ID Externo */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>ID Externo</label>
-                <input 
-                  type="text" 
-                  style={{ 
-                    width: '100%', 
-                    padding: '10px 12px', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '8px', 
-                    fontSize: '14px', 
-                    backgroundColor: 'var(--bg-card)', 
-                    color: 'var(--text-primary)' 
-                  }} 
+                <input
+                  type="text"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                  }}
                 />
               </div>
 
               {/* ID Tributario */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>ID Tributario</label>
-                <input 
-                  type="text" 
-                  style={{ 
-                    width: '100%', 
-                    padding: '10px 12px', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '8px', 
-                    fontSize: '14px', 
-                    backgroundColor: 'var(--bg-card)', 
-                    color: 'var(--text-primary)' 
-                  }} 
+                <input
+                  type="text"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)'
+                  }}
                 />
               </div>
 
@@ -986,6 +1420,11 @@ function App() {
                 <div style={{ position: 'relative' }}>
                   <select style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '8px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', appearance: 'none' }}>
                     <option>Seleccionar</option>
+                    <option>Persona moral</option>
+                    <option>Persona física</option>
+                    <option>Extranjero</option>
+                    <option>Agente aduanal</option>
+                    <option>Sin expediente</option>
                   </select>
                   <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-muted)', fontSize: '10px' }}>▼</div>
                 </div>
@@ -995,42 +1434,42 @@ function App() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Días de crédito</span>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <input 
-                    type="radio" 
-                    name="credit_days" 
+                  <input
+                    type="radio"
+                    name="credit_days"
                     checked={creditDaysMode === 'empresa'}
                     onChange={() => setCreditDaysMode('empresa')}
-                    style={{ accentColor: 'var(--color-blue-secondary)' }} 
+                    style={{ accentColor: 'var(--color-blue-secondary)' }}
                   />
                   <span>Establecidos por la empresa (15)</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <input 
-                    type="radio" 
-                    name="credit_days" 
+                  <input
+                    type="radio"
+                    name="credit_days"
                     checked={creditDaysMode === 'determinar'}
                     onChange={() => setCreditDaysMode('determinar')}
-                    style={{ accentColor: 'var(--color-blue-secondary)' }} 
+                    style={{ accentColor: 'var(--color-blue-secondary)' }}
                   />
                   <span>Determinar días para este proveedor</span>
                 </label>
-                
+
                 {/* No. de dias Input */}
                 {creditDaysMode === 'determinar' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '5px' }}>
                     <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>No. de días</label>
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
                       defaultValue={0}
-                      style={{ 
-                        width: '100%', 
-                        padding: '10px 12px', 
-                        border: '1px solid var(--border-color)', 
-                        borderRadius: '8px', 
-                        fontSize: '14px', 
-                        backgroundColor: 'var(--bg-card)', 
-                        color: 'var(--text-primary)' 
-                      }} 
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        backgroundColor: 'var(--bg-card)',
+                        color: 'var(--text-primary)'
+                      }}
                     />
                   </div>
                 )}
@@ -1040,32 +1479,32 @@ function App() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Máximo número de complementos de pago pendientes vencidos</span>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <input 
-                    type="radio" 
-                    name="max_complementos" 
+                  <input
+                    type="radio"
+                    name="max_complementos"
                     checked={maxComplementosMode === 'empresa'}
                     onChange={() => setMaxComplementosMode('empresa')}
-                    style={{ accentColor: 'var(--color-blue-secondary)' }} 
+                    style={{ accentColor: 'var(--color-blue-secondary)' }}
                   />
                   <span>Establecidos por la empresa (1)</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <input 
-                    type="radio" 
-                    name="max_complementos" 
+                  <input
+                    type="radio"
+                    name="max_complementos"
                     checked={maxComplementosMode === 'unlimited'}
                     onChange={() => setMaxComplementosMode('unlimited')}
-                    style={{ accentColor: 'var(--color-blue-secondary)', marginTop: '3px' }} 
+                    style={{ accentColor: 'var(--color-blue-secondary)', marginTop: '3px' }}
                   />
                   <span>Sin límite. El proveedor puede tener Complemento de pago pendientes ilimitados.</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '13px', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <input 
-                    type="radio" 
-                    name="max_complementos" 
+                  <input
+                    type="radio"
+                    name="max_complementos"
                     checked={maxComplementosMode === 'custom'}
                     onChange={() => setMaxComplementosMode('custom')}
-                    style={{ accentColor: 'var(--color-blue-secondary)', marginTop: '3px' }} 
+                    style={{ accentColor: 'var(--color-blue-secondary)', marginTop: '3px' }}
                   />
                   <span>Personalizar máximo de Complemento de pago pendientes para este proveedor.</span>
                 </label>

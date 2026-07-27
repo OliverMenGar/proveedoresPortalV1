@@ -20,7 +20,10 @@ import {
   Megaphone,
   Building,
   Settings,
-  X
+  X,
+  CreditCard,
+  PlusSquare,
+  CheckSquare
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -51,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     pagosProveedor: false,
     aclaracionesProveedor: false,
     comprobantesSU: false,
-    ordenesPagoSU: false,
+    ordenesPagoSU: true,
     pagosSU: false,
     proveedoresSU: false,
     reportesSU: false,
@@ -157,7 +160,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Mis comprobantes */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${['por-enviar', 'cargas-masivas', 'en-proceso', 'archivo-comprobantes'].includes(activeTab) ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('misComprobantes')}
               >
                 <div className="nav-link-left">
@@ -170,25 +173,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openMenus.misComprobantes && (
                 <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'por-enviar' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('por-enviar')}
+                    >
                       <Gavel size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Por enviar</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'cargas-masivas' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('cargas-masivas')}
+                    >
                       <UploadCloud size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Cargas masivas</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'en-proceso' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('en-proceso')}
+                    >
                       <Clock size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>En proceso</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'archivo-comprobantes' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('archivo-comprobantes')}
+                    >
                       <FolderDown size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Archivo</span>
                     </button>
@@ -200,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Pagos */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${['pendientes-complemento', 'complemento-por-revisar', 'aclaraciones-pagos', 'archivo-pagos', 'pagos-pendientes'].includes(activeTab) ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('pagosProveedor')}
               >
                 <div className="nav-link-left">
@@ -213,25 +228,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openMenus.pagosProveedor && (
                 <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${['pendientes-complemento', 'pagos-pendientes'].includes(activeTab) ? 'active' : ''}`}
+                      onClick={() => handleTabClick('pendientes-complemento')}
+                    >
                       <FileCheck size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Pendientes Complemento de pago</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'complemento-por-revisar' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('complemento-por-revisar')}
+                    >
                       <FileText size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Complemento de pagos por revisar</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'aclaraciones-pagos' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('aclaraciones-pagos')}
+                    >
                       <AlertCircle size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Aclaraciones de pagos</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'archivo-pagos' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('archivo-pagos')}
+                    >
                       <FolderDown size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Archivo</span>
                     </button>
@@ -242,7 +269,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Expediente Digital */}
             <li className="nav-item">
-              <button className="nav-link">
+              <button
+                className={`nav-link ${activeTab === 'expediente-digital' ? 'active' : ''}`}
+                onClick={() => handleTabClick('expediente-digital')}
+              >
                 <div className="nav-link-left">
                   <ClipboardList size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Expediente Digital</span>
@@ -252,7 +282,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Usuarios */}
             <li className="nav-item">
-              <button className="nav-link">
+              <button
+                className={`nav-link ${activeTab === 'usuarios' ? 'active' : ''}`}
+                onClick={() => handleTabClick('usuarios')}
+              >
                 <div className="nav-link-left">
                   <Users size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Usuarios</span>
@@ -262,7 +295,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Anuncios */}
             <li className="nav-item">
-              <button className="nav-link">
+              <button
+                className={`nav-link ${activeTab === 'anuncios' ? 'active' : ''}`}
+                onClick={() => handleTabClick('anuncios')}
+              >
                 <div className="nav-link-left">
                   <Megaphone size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Anuncios</span>
@@ -273,7 +309,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Aclaraciones */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${['aclaraciones', 'mensajes'].includes(activeTab) ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('aclaracionesProveedor')}
               >
                 <div className="nav-link-left">
@@ -286,7 +322,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openMenus.aclaracionesProveedor && (
                 <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
                   <li>
-                    <button className="sub-nav-link-with-icon">
+                    <button
+                      className={`sub-nav-link-with-icon ${['aclaraciones', 'mensajes'].includes(activeTab) ? 'active' : ''}`}
+                      onClick={() => handleTabClick('aclaraciones')}
+                    >
                       <Contact size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                       <span>Mensajes</span>
                     </button>
@@ -365,7 +404,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Comprobantes 1 Menu */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${['comprobantes', 'facturas', 'pagos', 'archivo'].includes(activeTab) ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('comprobantes1')}
               >
                 <div className="nav-link-left">
@@ -411,7 +450,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Comprobantes 2 Menu */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${activeTab === 'pendientes-verificacion' ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('comprobantes2')}
               >
                 <div className="nav-link-left">
@@ -439,7 +478,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Reportes */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${activeTab === 'reporte-mensual' ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('reportes')}
               >
                 <div className="nav-link-left">
@@ -467,7 +506,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Aclaraciones */}
             <li className="nav-item">
               <button
-                className="nav-link"
+                className={`nav-link ${['aclaraciones', 'mensajes'].includes(activeTab) ? 'active-parent' : ''}`}
                 onClick={() => toggleMenu('aclaraciones')}
               >
                 <div className="nav-link-left">
@@ -562,7 +601,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Comprobantes */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('comprobantesSU')}>
+              <button
+                className={`nav-link ${['comprobantes', 'facturas', 'por-autorizar', 'pendientes-verificacion', 'pagos', 'pendientes-pago', 'pospuestos', 'archivo', 'historial-su'].includes(activeTab) ? 'active-parent' : ''}`}
+                onClick={() => toggleMenu('comprobantesSU')}
+              >
                 <div className="nav-link-left">
                   <FileText size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Comprobantes</span>
@@ -572,8 +614,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openMenus.comprobantesSU && (
                 <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
                   <li>
-                    <button className="sub-nav-link-with-icon" onClick={() => handleTabClick('comprobantes')}>
-                      <span>Historial</span>
+                    <button
+                      className={`sub-nav-link-with-icon ${['por-autorizar', 'comprobantes', 'facturas'].includes(activeTab) ? 'active' : ''}`}
+                      onClick={() => handleTabClick('comprobantes')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Gavel size={16} />
+                      <span>Por autorizar</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'pendientes-verificacion' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('pendientes-verificacion')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <ShieldCheck size={16} />
+                      <span>Pendientes de verificación</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${['pagos', 'pendientes-pago'].includes(activeTab) ? 'active' : ''}`}
+                      onClick={() => handleTabClick('pagos')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FileCheck size={16} />
+                      <span>Pendientes de Pago</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'pospuestos' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('pospuestos')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Clock size={16} />
+                      <span>Pospuestos</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'archivo' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('archivo')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FolderDown size={16} />
+                      <span>Archivo</span>
                     </button>
                   </li>
                 </ul>
@@ -582,18 +669,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Órdenes de pago */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('ordenesPagoSU')}>
+              <button
+                className={`nav-link ${['ordenes-pago-su', 'ordenes-pago-pendientes', 'ordenes-pago-ejecucion', 'ordenes-pago-archivo'].includes(activeTab) ? 'active-parent' : ''}`}
+                onClick={() => toggleMenu('ordenesPagoSU')}
+              >
                 <div className="nav-link-left">
-                  <FileText size={18} style={{ color: 'var(--color-blue-secondary)' }} />
+                  <CreditCard size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Órdenes de pago</span>
                 </div>
                 {openMenus.ordenesPagoSU ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </button>
+
+              {openMenus.ordenesPagoSU && (
+                <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${['ordenes-pago-pendientes', 'ordenes-pago-su'].includes(activeTab) ? 'active' : ''}`}
+                      onClick={() => handleTabClick('ordenes-pago-pendientes')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <PlusSquare size={16} />
+                      <span>Pendientes</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'ordenes-pago-ejecucion' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('ordenes-pago-ejecucion')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <CheckSquare size={16} />
+                      <span>En ejecución</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'ordenes-pago-archivo' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('ordenes-pago-archivo')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FolderDown size={16} />
+                      <span>Archivo</span>
+                    </button>
+                  </li>
+                </ul>
+              )}
             </li>
 
             {/* Pagos */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('pagosSU')}>
+              <button
+                className={`nav-link ${activeTab === 'pagos-su' ? 'active' : ''}`}
+                onClick={() => { toggleMenu('pagosSU'); handleTabClick('pagos-su'); }}
+              >
                 <div className="nav-link-left">
                   <DollarSign size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Pagos</span>
@@ -604,7 +732,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Proveedores */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('proveedoresSU')}>
+              <button
+                className={`nav-link ${['verificacion-efos', 'expedientes-digitales-su', 'control-recepcion', 'proveedores-administracion', 'anuncios-su'].includes(activeTab) ? 'active-parent' : ''}`}
+                onClick={() => toggleMenu('proveedoresSU')}
+              >
                 <div className="nav-link-left">
                   <Building size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Proveedores</span>
@@ -615,19 +746,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openMenus.proveedoresSU && (
                 <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
                   <li>
-                    <button className="sub-nav-link-with-icon" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'verificacion-efos' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('verificacion-efos')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
                       <ShieldCheck size={16} />
                       <span>Verificación EFOS</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'expedientes-digitales-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('expedientes-digitales-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
                       <FolderDown size={16} />
                       <span>Expedientes digitales</span>
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'control-recepcion' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('control-recepcion')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
                       <ClipboardList size={16} />
                       <span>Control Recepción</span>
                     </button>
@@ -643,7 +786,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </button>
                   </li>
                   <li>
-                    <button className="sub-nav-link-with-icon" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'anuncios-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('anuncios-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
                       <Megaphone size={16} />
                       <span>Anuncios</span>
                     </button>
@@ -654,7 +801,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Reportes */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('reportesSU')}>
+              <button
+                className={`nav-link ${activeTab === 'reportes-su' ? 'active' : ''}`}
+                onClick={() => { toggleMenu('reportesSU'); handleTabClick('reportes-su'); }}
+              >
                 <div className="nav-link-left">
                   <BarChart3 size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Reportes</span>
@@ -665,7 +815,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Aclaraciones */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('aclaracionesSU')}>
+              <button
+                className={`nav-link ${activeTab === 'aclaraciones-su' ? 'active' : ''}`}
+                onClick={() => { toggleMenu('aclaracionesSU'); handleTabClick('aclaraciones-su'); }}
+              >
                 <div className="nav-link-left">
                   <Mail size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Aclaraciones</span>
@@ -676,7 +829,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Configuraciones */}
             <li className="nav-item">
-              <button className="nav-link" onClick={() => toggleMenu('configuracionesSU')}>
+              <button
+                className={`nav-link ${activeTab === 'configuraciones-su' ? 'active' : ''}`}
+                onClick={() => { toggleMenu('configuracionesSU'); handleTabClick('configuraciones-su'); }}
+              >
                 <div className="nav-link-left">
                   <Settings size={18} style={{ color: 'var(--color-blue-secondary)' }} />
                   <span className="nav-text">Configuraciones</span>
