@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PlusSquare, MoreVertical, RotateCw, ChevronLeft, ChevronRight, ArrowRight, ArrowLeft, Send, ShieldCheck } from 'lucide-react';
+import { PlusSquare, MoreVertical, RotateCw, ChevronLeft, ChevronRight, ArrowRight, ArrowLeft, Send, ShieldCheck, ExternalLink } from 'lucide-react';
 
 interface OrdenPagoItem {
   id: string;
@@ -747,18 +747,11 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
                 <td style={{ padding: '16px', borderRight: '1px solid var(--border-color)' }}>
                   <button
                     onClick={() => setSelectedOrder(row)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      textDecoration: 'underline'
-                    }}
+                    className="order-number-btn"
+                    title={`Ver detalle de la orden #${row.noOrden}`}
                   >
-                    {row.noOrden}
+                    <span>#{row.noOrden}</span>
+                    <ExternalLink size={12} style={{ opacity: 0.8 }} />
                   </button>
                 </td>
                 <td
