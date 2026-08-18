@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PlusSquare, MoreVertical, RotateCw, ChevronLeft, ChevronRight, ArrowRight, ArrowLeft, Send, ShieldCheck, ExternalLink } from 'lucide-react';
+import { PlusSquare, MoreVertical, RotateCw, ChevronLeft, ChevronRight, ArrowRight, ArrowLeft, Send, ShieldCheck, ExternalLink, Pencil, Landmark, CreditCard, ThumbsDown, Calendar, Paperclip, ChevronDown, Plus, Download } from 'lucide-react';
 
 interface OrdenPagoItem {
   id: string;
@@ -44,6 +44,20 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
   const [selectedOrder, setSelectedOrder] = useState<OrdenPagoItem | null>(null);
   const [activeDetailTab, setActiveDetailTab] = useState<'detalles' | 'pagos' | 'bitacora'>('detalles');
   const [isSendModalOpen, setIsSendModalOpen] = useState<boolean>(false);
+  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState<boolean>(false);
+  const [isLeftHeaderMenuOpen, setIsLeftHeaderMenuOpen] = useState<boolean>(false);
+  const [comentariosText, setComentariosText] = useState<string>('');
+
+  // Modal: Pagar todos los comprobantes pendientes
+  const [isPagarPendientesModalOpen, setIsPagarPendientesModalOpen] = useState<boolean>(false);
+  const [formPagar, setFormPagar] = useState({
+    cuentaOrigen: '',
+    fechaEjecucion: '16/07/2026',
+    tipoOperacion: '',
+    numeroReferencia: '',
+    comprobanteBancario: '',
+    comentarios: ''
+  });
 
   const initialData: OrdenPagoItem[] = [
     {
@@ -68,7 +82,7 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
       id: '3',
       noOrden: '785',
       compania: 'ALIMENTOS BALANCEADOS PENJAMO',
-      titulo: 'PAGO COMERCIALIZADORA SABA 16.07.26',
+      titulo: 'PAGO COMERCIALIZADORA SABA 16.07.26 ejemplo de pago',
       fechaProgramada: '16/07/2026',
       ejecutor: 'Diana Estefanía Hernández Solis',
       estatus: 'Por enviar a ejecución'
@@ -141,7 +155,7 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
   };
 
   const filteredData = initialData.filter(item => {
-    const matchesSearch = searchTerm === '' || 
+    const matchesSearch = searchTerm === '' ||
       item.noOrden.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.compania.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.titulo.toLowerCase().includes(searchTerm.toLowerCase());
@@ -222,9 +236,153 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
             >
               <Send size={18} style={{ transform: 'translateX(-1px)' }} />
             </button>
-            <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px' }}>
-              <MoreVertical size={20} />
-            </button>
+            {/* Actions Dropdown Menu */}
+            <div style={{ position: 'relative' }}>
+              <button
+                onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
+                title="Acciones de orden de pago"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '8px',
+                  padding: '8px 16px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                  transition: 'all 0.2s ease',
+                  height: '42px'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-card)';
+                }}
+              >
+                <span>Acciones</span>
+                <ChevronDown size={16} style={{ transform: isHeaderMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: 'var(--text-secondary)' }} />
+              </button>
+
+              {/* Context Menu Dropdown */}
+              {isHeaderMenuOpen && (
+                <div className="animate-fade-in" style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  right: 0,
+                  backgroundColor: 'var(--bg-card)',
+                  borderRadius: '8px',
+                  boxShadow: 'var(--shadow-lg)',
+                  border: '1px solid var(--border-color)',
+                  width: '240px',
+                  zIndex: 100,
+                  overflow: 'hidden',
+                  padding: '6px 0'
+                }}>
+                  <button
+                    onClick={() => { alert('Editar orden de pago'); setIsHeaderMenuOpen(false); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      width: '100%',
+                      padding: '10px 16px',
+                      border: 'none',
+                      background: 'none',
+                      color: 'var(--text-primary)',
+                      fontSize: '13.5px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    <Pencil size={16} style={{ color: '#0284c7' }} />
+                    <span>Editar orden de pago</span>
+                  </button>
+
+                  <button
+                    onClick={() => { alert('Generando archivo de pago...'); setIsHeaderMenuOpen(false); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      width: '100%',
+                      padding: '10px 16px',
+                      border: 'none',
+                      background: 'none',
+                      color: 'var(--text-primary)',
+                      fontSize: '13.5px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    <Landmark size={16} style={{ color: '#10b981' }} />
+                    <span>Generar archivo de pago</span>
+                  </button>
+
+                  <button
+                    onClick={() => { setIsPagarPendientesModalOpen(true); setIsHeaderMenuOpen(false); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      width: '100%',
+                      padding: '10px 16px',
+                      border: 'none',
+                      background: 'none',
+                      color: 'var(--text-primary)',
+                      fontSize: '13.5px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    <CreditCard size={16} style={{ color: '#f59e0b' }} />
+                    <span>Pagar todos los pendientes</span>
+                  </button>
+
+                  <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '4px 0' }}></div>
+
+                  <button
+                    onClick={() => { alert('Orden de pago rechazada.'); setIsHeaderMenuOpen(false); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      width: '100%',
+                      padding: '10px 16px',
+                      border: 'none',
+                      background: 'none',
+                      color: 'var(--color-red-dot)',
+                      fontSize: '13.5px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--color-red-light)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    <ThumbsDown size={16} style={{ color: 'var(--color-red-dot)' }} />
+                    <span>Rechazar orden de pago</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -397,14 +555,56 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
 
                       {/* Actions Column */}
                       <td style={{ padding: '16px', textAlign: 'center', verticalAlign: 'top' }}>
-                        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-                          <MoreVertical size={18} />
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center' }}>
+                          <button
+                            title="Ver pago"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0284c7', padding: '2px' }}
+                          >
+                            <CreditCard size={18} />
+                          </button>
+                          <button
+                            title="Más opciones"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '2px' }}
+                          >
+                            <MoreVertical size={18} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Bottom Row: Comentarios & Total Autorizado */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: '24px', flexWrap: 'wrap', gap: '20px' }}>
+              <div style={{ flex: '1 1 300px', maxWidth: '450px' }}>
+                <input
+                  type="text"
+                  placeholder="Comentarios"
+                  value={comentariosText}
+                  onChange={(e) => setComentariosText(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '16px' }}>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: '#374151' }}>
+                  Total autorizado (MXN)
+                </span>
+                <span style={{ fontSize: '20px', fontWeight: 800, color: '#111827' }}>
+                  $ 1,000,000.00
+                </span>
+              </div>
             </div>
           </div>
         )}
@@ -412,6 +612,282 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
         {activeDetailTab === 'pagos' && (
           <div style={{ padding: '30px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
             Módulo de Pagos asociados a esta orden de pago.
+          </div>
+        )}
+
+        {/* Modal: Pagar todos los comprobantes pendientes */}
+        {isPagarPendientesModalOpen && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.4)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '20px',
+            backdropFilter: 'blur(2px)'
+          }}>
+            <div className="animate-fade-in" style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '8px',
+              width: '100%',
+              maxWidth: '560px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+              border: '1px solid #e5e7eb'
+            }}>
+              {/* Modal Header */}
+              <div style={{
+                backgroundColor: '#f9fafb',
+                padding: '16px 24px',
+                borderBottom: '1px solid #e5e7eb'
+              }}>
+                <h3 style={{
+                  margin: 0,
+                  fontSize: '16px',
+                  fontWeight: 600,
+                  color: '#374151'
+                }}>
+                  Pagar todos los comprobantes pendientes
+                </h3>
+              </div>
+
+              {/* Modal Body */}
+              <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <p style={{
+                  margin: 0,
+                  fontSize: '14px',
+                  color: '#374151',
+                  lineHeight: 1.5
+                }}>
+                  El sistema marcará como pagados 1 comprobantes pendientes de pago por un total de <strong>$ 1,000,000.00 MXN .</strong>
+                </p>
+
+                {/* Form Field 1: Cuenta de origen * */}
+                <div style={{ position: 'relative' }}>
+                  <label style={{
+                    position: 'absolute',
+                    top: '-8px',
+                    left: '12px',
+                    backgroundColor: '#ffffff',
+                    padding: '0 4px',
+                    fontSize: '11px',
+                    color: '#6b7280',
+                    fontWeight: 500,
+                    zIndex: 1
+                  }}>
+                    Cuenta de origen *
+                  </label>
+                  <select
+                    value={formPagar.cuentaOrigen}
+                    onChange={(e) => setFormPagar({ ...formPagar, cuentaOrigen: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      outline: 'none',
+                      appearance: 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <option value="">---</option>
+                    <option value="bbva">BBVA BANCOMER - MONEDA NACIONAL (CTA. 4029)</option>
+                    <option value="banamex">BANAMEX - EMPRESARIAL (CTA. 8192)</option>
+                    <option value="santander">SANTANDER - OPERATIVA (CTA. 1042)</option>
+                  </select>
+                  <div style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#6b7280', fontSize: '10px' }}>▼</div>
+                </div>
+
+                {/* Form Field 2: Fecha de ejecución de pago * */}
+                <div style={{ position: 'relative' }}>
+                  <label style={{
+                    position: 'absolute',
+                    top: '-8px',
+                    left: '12px',
+                    backgroundColor: '#ffffff',
+                    padding: '0 4px',
+                    fontSize: '11px',
+                    color: '#6b7280',
+                    fontWeight: 500,
+                    zIndex: 1
+                  }}>
+                    Fecha de ejecución de pago *
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+                    <input
+                      type="text"
+                      value={formPagar.fechaEjecucion}
+                      onChange={(e) => setFormPagar({ ...formPagar, fechaEjecucion: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '6px',
+                        fontSize: '14px',
+                        backgroundColor: '#ffffff',
+                        color: '#374151',
+                        outline: 'none'
+                      }}
+                    />
+                    <Calendar size={18} style={{ position: 'absolute', right: '14px', color: '#6b7280', pointerEvents: 'none' }} />
+                  </div>
+                </div>
+
+                {/* Form Field 3: Tipo de operación * */}
+                <div style={{ position: 'relative' }}>
+                  <label style={{
+                    position: 'absolute',
+                    top: '-8px',
+                    left: '12px',
+                    backgroundColor: '#ffffff',
+                    padding: '0 4px',
+                    fontSize: '11px',
+                    color: '#6b7280',
+                    fontWeight: 500,
+                    zIndex: 1
+                  }}>
+                    Tipo de operación *
+                  </label>
+                  <select
+                    value={formPagar.tipoOperacion}
+                    onChange={(e) => setFormPagar({ ...formPagar, tipoOperacion: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      outline: 'none',
+                      appearance: 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <option value="">---</option>
+                    <option value="spei">03 - Transferencia electrónica de fondos (SPEI)</option>
+                    <option value="cheque">02 - Cheque nominativo</option>
+                    <option value="efectivo">01 - Efectivo</option>
+                  </select>
+                  <div style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#6b7280', fontSize: '10px' }}>▼</div>
+                </div>
+
+                {/* Form Field 4: Número de referencia * */}
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Número de referencia *"
+                    value={formPagar.numeroReferencia}
+                    onChange={(e) => setFormPagar({ ...formPagar, numeroReferencia: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                {/* Form Field 5: Comprobante bancario de pago (opcional) */}
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Comprobante bancario de pago (opcional)"
+                    value={formPagar.comprobanteBancario}
+                    onChange={(e) => setFormPagar({ ...formPagar, comprobanteBancario: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px 40px 12px 14px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      outline: 'none'
+                    }}
+                  />
+                  <Paperclip size={18} style={{ position: 'absolute', right: '14px', color: '#6b7280', cursor: 'pointer' }} />
+                </div>
+
+                {/* Form Field 6: Comentarios */}
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Comentarios"
+                    value={formPagar.comentarios}
+                    onChange={(e) => setFormPagar({ ...formPagar, comentarios: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      backgroundColor: '#ffffff',
+                      color: '#374151',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div style={{
+                padding: '16px 24px',
+                borderTop: '1px solid #e5e7eb',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: '16px'
+              }}>
+                <button
+                  onClick={() => setIsPagarPendientesModalOpen(false)}
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    color: '#0284c7',
+                    cursor: 'pointer',
+                    padding: '8px 16px'
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => {
+                    setIsPagarPendientesModalOpen(false);
+                    alert('Se han ejecutado y marcado como pagados todos los comprobantes pendientes.');
+                  }}
+                  style={{
+                    backgroundColor: '#38bdf8',
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '10px 24px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 4px rgba(2, 132, 199, 0.2)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  Ejecutar
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -554,9 +1030,79 @@ export const OrdenesPagoPendientes: React.FC<OrdenesPagoPendientesProps> = () =>
             Órdenes de pago pendientes
           </h2>
         </div>
-        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px' }}>
-          <MoreVertical size={20} />
-        </button>
+        <div style={{ position: 'relative' }}>
+          <button
+            onClick={() => setIsLeftHeaderMenuOpen(!isLeftHeaderMenuOpen)}
+            title="Opciones de listado"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '8px',
+              padding: '8px 16px',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
+              transition: 'all 0.2s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = '#1e56a0';
+              e.currentTarget.style.color = '#1e56a0';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = 'var(--border-color)';
+              e.currentTarget.style.color = 'var(--text-primary)';
+            }}
+          >
+            <span>Acciones</span>
+            <ChevronDown size={16} />
+          </button>
+
+          {isLeftHeaderMenuOpen && (
+            <div className="animate-fade-in" style={{
+              position: 'absolute',
+              top: 'calc(100% + 4px)',
+              right: 0,
+              backgroundColor: 'var(--bg-card)',
+              borderRadius: '8px',
+              boxShadow: 'var(--shadow-lg)',
+              border: '1px solid var(--border-color)',
+              width: '180px',
+              zIndex: 100,
+              overflow: 'hidden',
+              padding: '6px 0'
+            }}>
+              <button
+                onClick={() => { alert('Crear nueva orden de pago'); setIsLeftHeaderMenuOpen(false); }}
+                className="dropdown-menu-item"
+                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+              >
+                <Plus size={16} style={{ color: '#0284c7' }} />
+                <span>Crear nueva orden</span>
+              </button>
+              <button
+                onClick={() => { alert('Actualizando lista...'); setIsLeftHeaderMenuOpen(false); }}
+                className="dropdown-menu-item"
+                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+              >
+                <RotateCw size={16} style={{ color: '#10b981' }} />
+                <span>Actualizar lista</span>
+              </button>
+              <button
+                onClick={() => { alert('Exportando listado a Excel...'); setIsLeftHeaderMenuOpen(false); }}
+                className="dropdown-menu-item"
+                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+              >
+                <Download size={16} style={{ color: '#f59e0b' }} />
+                <span>Exportar listado</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Control Bar: Search input, Estatus select, Buscar button, Refresh icon */}

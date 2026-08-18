@@ -23,7 +23,8 @@ import {
   X,
   CreditCard,
   PlusSquare,
-  CheckSquare
+  CheckSquare,
+  Minus
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -90,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const currentWorkspaceLabel = workspaces.find(w => w.id === selectedWorkspace)?.label || workspaces[0].label;
 
-  if (userRole === 'admin') {
+  if (userRole === 'proveedor') {
     return (
       <aside className={`main-sidebar ${isMobileOpen ? 'mobile-open' : ''}`}>
         {/* Workspace Selector & Provider Info */}
@@ -339,7 +340,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
   }
 
-  if (userRole === 'proveedor') {
+  if (userRole === 'admin') {
     return (
       <aside className={`main-sidebar animate-fade-in ${isMobileOpen ? 'mobile-open' : ''}`}>
         {/* Workspace Selector */}
@@ -830,8 +831,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Configuraciones */}
             <li className="nav-item">
               <button
-                className={`nav-link ${activeTab === 'configuraciones-su' ? 'active' : ''}`}
-                onClick={() => { toggleMenu('configuracionesSU'); handleTabClick('configuraciones-su'); }}
+                className={`nav-link ${['usuarios-su', 'grupos-usuarios-su', 'companias-su', 'cuentas-bancarias-su', 'campos-empresa-su', 'plantillas-campos-su', 'clasificaciones-su'].includes(activeTab) || activeTab === 'configuraciones-su' ? 'active-parent' : ''}`}
+                onClick={() => toggleMenu('configuracionesSU')}
               >
                 <div className="nav-link-left">
                   <Settings size={18} style={{ color: 'var(--color-blue-secondary)' }} />
@@ -839,6 +840,81 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 {openMenus.configuracionesSU ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </button>
+              
+              {openMenus.configuracionesSU && (
+                <ul className="nav-sub-list" style={{ paddingLeft: '20px', listStyle: 'none' }}>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'usuarios-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('usuarios-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Contact size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Usuarios</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'grupos-usuarios-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('grupos-usuarios-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Users size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Grupos de usuarios</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'companias-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('companias-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Building size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Compañías</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'cuentas-bancarias-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('cuentas-bancarias-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <ClipboardList size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Cuentas bancarias</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'campos-empresa-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('campos-empresa-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FileCheck size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Campos de empresa</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'plantillas-campos-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('plantillas-campos-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <FileCheck size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Plantillas de campos</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`sub-nav-link-with-icon ${activeTab === 'clasificaciones-su' ? 'active' : ''}`}
+                      onClick={() => handleTabClick('clasificaciones-su')}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Minus size={16} style={{ color: 'var(--color-blue-secondary)' }} />
+                      <span>Clasificaciones de...</span>
+                    </button>
+                  </li>
+                </ul>
+              )}
             </li>
           </ul>
         </nav>

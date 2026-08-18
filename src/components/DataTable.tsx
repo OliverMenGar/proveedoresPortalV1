@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Download, Eye, Filter, CheckCircle2, AlertTriangle, Clock, RefreshCw, Plus, RotateCw, XCircle, MoreVertical, ArrowUp, ShieldCheck, FileCheck, CreditCard, Calendar, Pencil, Trash2, X } from 'lucide-react';
+import { Search, Download, Eye, Filter, CheckCircle2, AlertTriangle, Clock, RefreshCw, Plus, RotateCw, XCircle, MoreVertical, ArrowUp, ShieldCheck, FileCheck, CreditCard, Calendar, Pencil, Trash2, X, ChevronDown } from 'lucide-react';
 
 interface DataTableProps {
   type: 'facturas' | 'pagos' | 'aclaraciones';
@@ -11,6 +11,7 @@ export const DataTable: React.FC<DataTableProps> = ({ type, workspace }) => {
   const [statusFilter, setStatusFilter] = useState('todos');
   const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>(['2']);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [modalFechaProg, setModalFechaProg] = useState('16/07/2026');
   const [modalComentarios, setModalComentarios] = useState('');
@@ -293,9 +294,76 @@ export const DataTable: React.FC<DataTableProps> = ({ type, workspace }) => {
             <button title="Exportar / Subir" style={{ backgroundColor: '#ff7a00', color: '#ffffff', border: 'none', borderRadius: '50%', width: '38px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 6px rgba(255, 122, 0, 0.3)' }}>
               <ArrowUp size={20} />
             </button>
-            <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px' }}>
-              <MoreVertical size={22} />
-            </button>
+            <div style={{ position: 'relative' }}>
+              <button
+                onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
+                title="Acciones de tabla"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '8px',
+                  padding: '8px 12px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                  transition: 'all 0.2s ease',
+                  height: '38px'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-card)';
+                }}
+              >
+                <span>Acciones</span>
+                <ChevronDown size={14} style={{ transform: isHeaderMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: 'var(--text-secondary)' }} />
+              </button>
+
+              {isHeaderMenuOpen && (
+                <div className="animate-fade-in" style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  right: 0,
+                  backgroundColor: 'var(--bg-card)',
+                  borderRadius: '8px',
+                  boxShadow: 'var(--shadow-lg)',
+                  border: '1px solid var(--border-color)',
+                  width: '200px',
+                  zIndex: 100,
+                  overflow: 'hidden',
+                  padding: '6px 0'
+                }}>
+                  <button
+                    onClick={() => { alert('Exportando a Excel...'); setIsHeaderMenuOpen(false); }}
+                    className="dropdown-menu-item"
+                    style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                  >
+                    Exportar a Excel
+                  </button>
+                  <button
+                    onClick={() => { alert('Exportando a PDF...'); setIsHeaderMenuOpen(false); }}
+                    className="dropdown-menu-item"
+                    style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                  >
+                    Exportar a PDF
+                  </button>
+                  <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '4px 0' }}></div>
+                  <button
+                    onClick={() => { alert('Cargando CFDI...'); setIsHeaderMenuOpen(false); }}
+                    className="dropdown-menu-item"
+                    style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                  >
+                    Cargar XML masivo
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

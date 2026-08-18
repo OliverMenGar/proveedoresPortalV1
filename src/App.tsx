@@ -5,11 +5,13 @@ import { Sidebar } from './components/Sidebar';
 import { PaymentCalendar } from './components/PaymentCalendar';
 import { DataTable } from './components/DataTable';
 import { OrdenesPagoPendientes } from './components/OrdenesPagoPendientes';
+import { OrdenesPagoEnEjecucion } from './components/OrdenesPagoEnEjecucion';
 import {
   FileText,
   DollarSign,
   UploadCloud,
   ChevronRight,
+  ChevronDown,
   Contact,
   FileCheck,
   ShieldCheck,
@@ -19,16 +21,74 @@ import {
   Plus,
   Users,
   ArrowUp,
-  Building
+  Building,
+  Ban,
+  Send,
+  History,
+  Download,
+  Edit,
+  Trash2,
+  ArrowLeft,
+  Settings,
+  Paperclip
 } from 'lucide-react';
 
 function App() {
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [userRole, setUserRole] = useState<'admin' | 'proveedor' | 'super_usuario'>('proveedor');
-  const [activeTab, setActiveTab] = useState<string>('tablero');
+  const [viewHistory, setViewHistory] = useState<string[]>(['tablero']);
+  const activeTab = viewHistory[viewHistory.length - 1] || 'tablero';
+
+  const setActiveTab = (newTab: string | ((prev: string) => string)) => {
+    if (typeof newTab === 'function') {
+      setViewHistory(prev => {
+        const current = prev[prev.length - 1];
+        const next = newTab(current);
+        return [...prev, next];
+      });
+    } else {
+      setViewHistory(prev => [...prev, newTab]);
+    }
+  };
+
+  const goBack = () => {
+    setViewHistory(prev => {
+      if (prev.length <= 1) return prev;
+      return prev.slice(0, -1);
+    });
+  };
+  const [expedienteStatus, setExpedienteStatus] = useState<'aceptado' | 'no_iniciado'>('no_iniciado');
+  const [expedienteSubTab, setExpedienteSubTab] = useState<'contactos' | 'direcciones' | 'cuentas' | 'expediente'>('contactos');
+  const [isExpedienteModalOpen, setIsExpedienteModalOpen] = useState<boolean>(false);
+
+  const [expedienteFormData, setExpedienteFormData] = useState<any>({});
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [contactosList, setContactosList] = useState<any[]>([{ id: '1', nombre: 'Contacto responsable', email: '', telefono: '', info: '--', comentarios: '--', actualizado: '--', aprobado: '--', expiracion: '--' }]);
+  const [direccionesList, setDireccionesList] = useState<any[]>([{ id: '1', tipo: 'Fiscal', calle: 'Av. Reforma', exterior: '123', interior: '', colonia: 'Centro', cp: '06000', municipio: 'Cuauhtémoc', estado: 'Ciudad de México', pais: 'MX' }]);
+  const [cuentasList, setCuentasList] = useState<any[]>([{ id: '1', banco: 'BBVA', cuenta: '**** 1234', clabe: '012345678901234567', moneda: 'MXN', titular: 'MEGACABLE COMUNICACIONES' }]);
+  const [documentosList, setDocumentosList] = useState<any[]>([
+    { id: '1', documento: 'Acta Constitutiva', tipo: 'Legal', subida: '10/05/2023', vigencia: 'Indefinida', estado: 'Válido' },
+    { id: '2', documento: 'Constancia de Situación Fiscal', tipo: 'Fiscal', subida: '15/01/2024', vigencia: 'Vencida', estado: 'Requiere atención' }
+  ]);
+
+  const handleOpenExpedienteModal = (item: any = null) => {
+    setEditingItemId(item ? item.id : null);
+    setExpedienteFormData(item ? { ...item } : {});
+    setIsExpedienteModalOpen(true);
+  };
+
+  const handleExpedienteDelete = (id: string, type: string) => {
+    if (type === 'contactos') setContactosList(prev => prev.filter(i => i.id !== id));
+    if (type === 'direcciones') setDireccionesList(prev => prev.filter(i => i.id !== id));
+    if (type === 'cuentas') setCuentasList(prev => prev.filter(i => i.id !== id));
+    if (type === 'expediente') setDocumentosList(prev => prev.filter(i => i.id !== id));
+  };
+
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>('alimentos');
   const [userName] = useState<string>('Username');
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState<boolean>(false);
   const [creditDaysMode, setCreditDaysMode] = useState<'empresa' | 'determinar' | null>(null);
   const [maxComplementosMode, setMaxComplementosMode] = useState<'empresa' | 'unlimited' | 'custom' | null>(null);
   const [isProviderActive, setIsProviderActive] = useState<boolean>(true);
@@ -284,31 +344,73 @@ function App() {
   const renderContent = () => {
     switch (activeTab) {
       case 'tablero':
-        if (userRole === 'admin') {
+        if (userRole === 'proveedor') {
           return (
             <div className="dashboard-view animate-fade-in">
-              {/* Top green banner/alert */}
-              <div style={{
-                backgroundColor: '#ecfdf5',
-                border: '1px solid #a7f3d0',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '20px',
-                color: '#065f46',
-                fontSize: '14px',
-                fontWeight: 500
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{ backgroundColor: '#10b981', color: '#ffffff', borderRadius: '50%', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 'bold' }}>✓</div>
-                  <span>Expediente ha sido aceptado</span>
-                  <span style={{ color: '#6b7280', fontSize: '12px', marginLeft: '10px' }}>17 de sep. de 2025 9:53</span>
+              {/* Expediente Status Banner */}
+              <div style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    onClick={() => setExpedienteStatus(expedienteStatus === 'aceptado' ? 'no_iniciado' : 'aceptado')}
+                    style={{ fontSize: '11px', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)', background: '#f9fafb', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                  >
+                    Alternar estado ({expedienteStatus === 'aceptado' ? 'Aceptado' : 'No iniciado'})
+                  </button>
                 </div>
-                <button style={{ backgroundColor: 'var(--color-blue-secondary)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                  <ChevronRight size={16} />
-                </button>
+
+                {expedienteStatus === 'aceptado' ? (
+                  <div style={{
+                    backgroundColor: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    borderRadius: '8px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    color: '#065f46',
+                    fontSize: '14px',
+                    fontWeight: 500
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ backgroundColor: '#10b981', color: '#ffffff', borderRadius: '50%', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 'bold' }}>✓</div>
+                      <span>Expediente ha sido aceptado</span>
+                      <span style={{ color: '#6b7280', fontSize: '12px', marginLeft: '10px' }}>17 de sep. de 2025 9:53</span>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('expediente-digital')}
+                      style={{ backgroundColor: 'var(--color-blue-secondary)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ backgroundColor: '#6b7280', color: '#ffffff', borderRadius: '4px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Ban size={18} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ color: '#1f2937', fontSize: '14px', fontWeight: 600 }}>Expediente Digital</span>
+                        <span style={{ color: '#d97706', fontSize: '12px' }}>No se ha iniciado la creación del expediente</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('expediente-digital')}
+                      style={{ backgroundColor: '#e5e7eb', color: '#6b7280', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                    >
+                      <ChevronRight size={18} style={{ transform: 'translateX(1px)' }} />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Calendario de pagos Widget */}
@@ -324,7 +426,7 @@ function App() {
                 </div>
 
                 <div className="dashboard-grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
-                  {/* Col 1 */}
+                  {/* Col 1 */}9
                   <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                       <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>En proceso de autorización (2)</span>
@@ -465,8 +567,8 @@ function App() {
             </div>
           );
         }
-        // Admin View (rendered when userRole is proveedor, due to swap)
-        if (userRole === 'proveedor') {
+        // Admin View
+        if (userRole === 'admin') {
           return (
             <div className="dashboard-view animate-fade-in">
               {/* Calendar Widget */}
@@ -907,9 +1009,76 @@ function App() {
                 <button style={{ backgroundColor: '#f97316', color: '#ffffff', border: 'none', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
                   <Users size={18} />
                 </button>
-                <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-                  <MoreVertical size={20} />
-                </button>
+                <div style={{ position: 'relative' }}>
+                  <button
+                    onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
+                    title="Acciones de proveedores"
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '8px',
+                      padding: '8px 12px',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                      transition: 'all 0.2s ease',
+                      height: '36px'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-card)';
+                    }}
+                  >
+                    <span>Acciones</span>
+                    <ChevronDown size={14} style={{ transform: isHeaderMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: 'var(--text-secondary)' }} />
+                  </button>
+
+                  {isHeaderMenuOpen && (
+                    <div className="animate-fade-in" style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 6px)',
+                      right: 0,
+                      backgroundColor: 'var(--bg-card)',
+                      borderRadius: '8px',
+                      boxShadow: 'var(--shadow-lg)',
+                      border: '1px solid var(--border-color)',
+                      width: '200px',
+                      zIndex: 100,
+                      overflow: 'hidden',
+                      padding: '6px 0'
+                    }}>
+                      <button
+                        onClick={() => { alert('Exportando proveedores...'); setIsHeaderMenuOpen(false); }}
+                        className="dropdown-menu-item"
+                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                      >
+                        Exportar a Excel
+                      </button>
+                      <button
+                        onClick={() => { alert('Cargando archivo de proveedores...'); setIsHeaderMenuOpen(false); }}
+                        className="dropdown-menu-item"
+                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                      >
+                        Importar proveedores
+                      </button>
+                      <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '4px 0' }}></div>
+                      <button
+                        onClick={() => { alert('Configuración de campos de proveedores'); setIsHeaderMenuOpen(false); }}
+                        className="dropdown-menu-item"
+                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'block', padding: '10px 16px', fontSize: '13.5px', color: 'var(--text-primary)' }}
+                      >
+                        Configurar campos
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1036,13 +1205,7 @@ function App() {
       case 'ordenes-pago-ejecucion':
         return (
           <div className="view-container animate-fade-in">
-            <div className="view-header">
-              <div>
-                <h2>Órdenes de Pago - En Ejecución</h2>
-                <p className="view-sub">Monitoreo de órdenes de pago en proceso de transferencia bancaria.</p>
-              </div>
-            </div>
-            <DataTable type="pagos" workspace={selectedWorkspace} />
+            <OrdenesPagoEnEjecucion workspace={selectedWorkspace} />
           </div>
         );
 
@@ -1178,6 +1341,295 @@ function App() {
           </div>
         );
 
+      case 'expediente-digital':
+        return (
+          <div className="view-container animate-fade-in" style={{ padding: '0', backgroundColor: '#f9fafb', minHeight: '100vh' }}>
+            <div style={{ backgroundColor: '#ffffff', padding: '20px 30px', borderBottom: '1px solid #e5e7eb' }}>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #e5e7eb' }}>
+                <div style={{
+                  backgroundColor: expedienteStatus === 'aceptado' ? '#10b981' : '#6b7280',
+                  color: '#ffffff',
+                  borderRadius: expedienteStatus === 'aceptado' ? '50%' : '4px',
+                  width: '40px',
+                  height: '40px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {expedienteStatus === 'aceptado' ? <span style={{ fontSize: '24px', fontWeight: 'bold' }}>✓</span> : <Ban size={24} />}
+                </div>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '18px', color: '#1f2937', fontWeight: 600 }}>Expediente Digital</h2>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: expedienteStatus === 'aceptado' ? '#065f46' : '#d97706' }}>
+                    {expedienteStatus === 'aceptado' ? 'Expediente ha sido aceptado' : 'No se ha iniciado la creación del expediente'}
+                  </p>
+                </div>
+                <div style={{ marginLeft: 'auto' }}>
+                  <button style={{
+                    backgroundColor: expedienteStatus === 'aceptado' ? 'var(--color-blue-secondary)' : '#e5e7eb',
+                    color: expedienteStatus === 'aceptado' ? '#ffffff' : '#6b7280',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '36px',
+                    height: '36px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}>
+                    <Send size={18} style={{ transform: 'translateX(-1px)' }} />
+                  </button>
+                </div>
+              </div>
+
+              <div style={{
+                backgroundColor: expedienteStatus === 'aceptado' ? '#ecfdf5' : '#ffffff',
+                border: '1px solid',
+                borderColor: expedienteStatus === 'aceptado' ? '#a7f3d0' : '#e5e7eb',
+                borderRadius: '4px',
+                padding: '24px 20px',
+                marginBottom: '24px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{
+                    backgroundColor: expedienteStatus === 'aceptado' ? '#10b981' : '#6b7280',
+                    color: '#ffffff',
+                    borderRadius: '50%',
+                    width: '36px',
+                    height: '36px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    {expedienteStatus === 'aceptado' ? <span style={{ fontSize: '20px', fontWeight: 'bold' }}>✓</span> : <Ban size={20} />}
+                  </div>
+                  <div>
+                    <span style={{ display: 'block', color: expedienteStatus === 'aceptado' ? '#065f46' : '#1f2937', fontSize: '14px', fontWeight: 500, marginBottom: '2px' }}>
+                      {expedienteStatus === 'aceptado' ? 'Expediente ha sido aceptado' : 'No se ha iniciado la creación del expediente'}
+                    </span>
+                    <span style={{ display: 'block', color: '#9ca3af', fontSize: '12px' }}>
+                      {expedienteStatus === 'aceptado' ? '17 de sep. de 2025 9:53' : '--'}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '20px' }}>
+                  <button style={{ background: 'none', border: 'none', color: 'var(--color-blue-secondary)', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                    <History size={14} /> CONSULTAR HISTORIAL
+                  </button>
+                  <button style={{ background: 'none', border: 'none', color: 'var(--color-blue-secondary)', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                    <Download size={14} /> DESCARGAR
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #e5e7eb', marginBottom: '20px', alignItems: 'center' }}>
+                <div onClick={() => setExpedienteSubTab('contactos')} style={{ paddingBottom: '12px', borderBottom: expedienteSubTab === 'contactos' ? '2px solid var(--color-blue-secondary)' : 'none', color: expedienteSubTab === 'contactos' ? 'var(--color-blue-secondary)' : '#6b7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                  CONTACTOS
+                </div>
+                <div onClick={() => setExpedienteSubTab('direcciones')} style={{ paddingBottom: '12px', borderBottom: expedienteSubTab === 'direcciones' ? '2px solid var(--color-blue-secondary)' : 'none', color: expedienteSubTab === 'direcciones' ? 'var(--color-blue-secondary)' : '#6b7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                  DIRECCIONES
+                </div>
+                <div onClick={() => setExpedienteSubTab('cuentas')} style={{ paddingBottom: '12px', borderBottom: expedienteSubTab === 'cuentas' ? '2px solid var(--color-blue-secondary)' : 'none', color: expedienteSubTab === 'cuentas' ? 'var(--color-blue-secondary)' : '#6b7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer', position: 'relative' }}>
+                  CUENTAS BANCARIAS
+                  <span style={{ position: 'absolute', top: '-4px', right: '-12px', width: '6px', height: '6px', backgroundColor: '#ef4444', borderRadius: '50%' }}></span>
+                </div>
+                <div onClick={() => setExpedienteSubTab('expediente')} style={{ paddingBottom: '12px', borderBottom: expedienteSubTab === 'expediente' ? '2px solid var(--color-blue-secondary)' : 'none', color: expedienteSubTab === 'expediente' ? 'var(--color-blue-secondary)' : '#6b7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer', position: 'relative' }}>
+                  EXPEDIENTE DIGITAL - t
+                  <span style={{ position: 'absolute', top: '-4px', right: '-12px', width: '6px', height: '6px', backgroundColor: '#ef4444', borderRadius: '50%' }}></span>
+                </div>
+                <div style={{ marginLeft: 'auto', paddingBottom: '12px' }}>
+                  <button onClick={() => handleOpenExpedienteModal()} style={{ backgroundColor: 'var(--color-blue-secondary)', border: 'none', color: '#ffffff', padding: '6px 16px', borderRadius: '4px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Plus size={16} /> Agregar
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto', border: '1px solid #e5e7eb', borderRadius: '4px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                  {expedienteSubTab === 'contactos' && (
+                    <>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9fafb', color: '#1f2937', borderBottom: '1px solid #e5e7eb' }}>
+                          <th style={{ padding: '16px', fontWeight: 600, width: '40px' }}></th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Nombre</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Información</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Comentarios</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Actualizado</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Aprobado</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Expiración</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {contactosList.length === 0 ? (
+                          <tr><td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>No hay contactos registrados.</td></tr>
+                        ) : contactosList.map((item) => (
+                          <tr key={item.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                            <td style={{ padding: '16px' }}><div style={{ width: '16px', height: '16px', borderRadius: '50%', border: '4px solid #d1d5db', backgroundColor: '#f9fafb' }}></div></td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.nombre} {item.apellidos}</td>
+                            <td style={{ padding: '16px', color: '#9ca3af' }}>{item.email || '--'}</td>
+                            <td style={{ padding: '16px', color: '#9ca3af' }}>{item.comentarios || '--'}</td>
+                            <td style={{ padding: '16px', color: '#9ca3af' }}>{item.actualizado || '--'}</td>
+                            <td style={{ padding: '16px', color: '#9ca3af' }}>{item.aprobado || '--'}</td>
+                            <td style={{ padding: '16px', color: '#9ca3af' }}>{item.expiracion || '--'}</td>
+                            <td style={{ padding: '16px', textAlign: 'right' }}>
+                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                <button onClick={() => handleOpenExpedienteModal(item)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Editar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Edit size={16} />
+                                </button>
+                                <button onClick={() => handleExpedienteDelete(item.id, 'contactos')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Eliminar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </>
+                  )}
+                  {expedienteSubTab === 'direcciones' && (
+                    <>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9fafb', color: '#1f2937', borderBottom: '1px solid #e5e7eb' }}>
+                          <th style={{ padding: '16px', fontWeight: 600, width: '40px' }}></th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Calle y Número</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Colonia</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Ciudad / Estado</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Código Postal</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Tipo de Dirección</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {direccionesList.length === 0 ? (
+                          <tr><td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>No hay direcciones registradas.</td></tr>
+                        ) : direccionesList.map((item) => (
+                          <tr key={item.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                            <td style={{ padding: '16px' }}><div style={{ width: '16px', height: '16px', borderRadius: '50%', border: '4px solid #d1d5db', backgroundColor: '#f9fafb' }}></div></td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.calle} {item.exterior} {item.interior}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.colonia}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.municipio ? `${item.municipio}, ` : ''}{item.estado}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.cp}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.tipo || 'Fiscal'}</td>
+                            <td style={{ padding: '16px', textAlign: 'right' }}>
+                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                <button onClick={() => handleOpenExpedienteModal(item)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Editar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Edit size={16} />
+                                </button>
+                                <button onClick={() => handleExpedienteDelete(item.id, 'direcciones')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Eliminar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </>
+                  )}
+                  {expedienteSubTab === 'cuentas' && (
+                    <>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9fafb', color: '#1f2937', borderBottom: '1px solid #e5e7eb' }}>
+                          <th style={{ padding: '16px', fontWeight: 600, width: '40px' }}></th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Banco</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Cuenta</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>CLABE</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Moneda</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Titular</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cuentasList.length === 0 ? (
+                          <tr><td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>No hay cuentas bancarias registradas.</td></tr>
+                        ) : cuentasList.map((item) => (
+                          <tr key={item.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                            <td style={{ padding: '16px' }}><div style={{ width: '16px', height: '16px', borderRadius: '50%', border: '4px solid #d1d5db', backgroundColor: '#f9fafb' }}></div></td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.banco}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.cuenta}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.clabe}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.moneda}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.titular || '--'}</td>
+                            <td style={{ padding: '16px', textAlign: 'right' }}>
+                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                <button onClick={() => handleOpenExpedienteModal(item)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Editar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Edit size={16} />
+                                </button>
+                                <button onClick={() => handleExpedienteDelete(item.id, 'cuentas')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Eliminar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </>
+                  )}
+                  {expedienteSubTab === 'expediente' && (
+                    <>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9fafb', color: '#1f2937', borderBottom: '1px solid #e5e7eb' }}>
+                          <th style={{ padding: '16px', fontWeight: 600, width: '40px' }}></th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Documento</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Tipo</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Fecha de Subida</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Vigencia</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}>Estado</th>
+                          <th style={{ padding: '16px', fontWeight: 600 }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {documentosList.length === 0 ? (
+                          <tr><td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>No hay documentos registrados.</td></tr>
+                        ) : documentosList.map((item) => (
+                          <tr key={item.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                            <td style={{ padding: '16px' }}><div style={{ width: '16px', height: '16px', borderRadius: '50%', border: '4px solid #d1d5db', backgroundColor: '#f9fafb' }}></div></td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.documento}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.tipo || 'Legal'}</td>
+                            <td style={{ padding: '16px', color: '#4b5563' }}>{item.subida || 'Hoy'}</td>
+                            <td style={{ padding: '16px', color: item.vigencia === 'Vencida' ? '#ef4444' : '#4b5563' }}>{item.vigencia || 'Indefinida'}</td>
+                            <td style={{ padding: '16px', color: item.estado === 'Aprobado' ? '#10b981' : (item.estado === 'Requiere atención' ? '#ef4444' : '#f59e0b'), fontWeight: 500 }}>{item.estado || 'En revisión'}</td>
+                            <td style={{ padding: '16px', textAlign: 'right' }}>
+                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                <button onClick={() => handleOpenExpedienteModal(item)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Editar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Edit size={16} />
+                                </button>
+                                <button onClick={() => handleExpedienteDelete(item.id, 'expediente')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }} title="Eliminar" onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </>
+                  )}
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'usuarios-su':
+      case 'grupos-usuarios-su':
+      case 'companias-su':
+      case 'cuentas-bancarias-su':
+      case 'campos-empresa-su':
+      case 'plantillas-campos-su':
+      case 'clasificaciones-su':
+        return (
+          <div className="view-container animate-fade-in" style={{ padding: '40px', backgroundColor: '#f9fafb', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <Settings size={64} style={{ color: 'var(--color-blue-secondary)', opacity: 0.3, marginBottom: '24px' }} />
+            <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1f2937', marginBottom: '8px' }}>Configuraciones en construcción</h2>
+            <p style={{ color: '#6b7280', textAlign: 'center', maxWidth: '400px' }}>Esta vista correspondiente a las opciones de configuración del súper usuario estará disponible próximamente.</p>
+          </div>
+        );
+
       default:
         return <div>Página no encontrada.</div>;
     }
@@ -1218,6 +1670,39 @@ function App() {
 
         {/* Content View */}
         <main className="content-area">
+          {viewHistory.length > 1 && (
+            <div style={{ padding: '20px 24px 0 24px', backgroundColor: 'transparent', display: 'flex', alignItems: 'center' }}>
+              <button
+                onClick={goBack}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(37, 99, 235, 0.08)';
+                  e.currentTarget.style.transform = 'translateX(-2px)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.transform = 'translateX(0)';
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  color: 'var(--color-blue-secondary)',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  padding: '6px 14px 6px 8px',
+                  transition: 'all 0.2s ease'
+                }}
+                title="Regresar a la vista anterior"
+              >
+                <ArrowLeft size={18} />
+                <span>Volver atrás</span>
+              </button>
+            </div>
+          )}
           {renderContent()}
         </main>
       </div>
@@ -1561,6 +2046,452 @@ function App() {
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '20px', alignItems: 'center' }}>
                 <button type="button" style={{ background: 'none', border: 'none', color: 'var(--color-blue-secondary)', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }} onClick={() => setIsAddModalOpen(false)}>Cancelar</button>
                 <button type="submit" style={{ backgroundColor: 'var(--color-blue-secondary)', border: 'none', color: '#ffffff', padding: '10px 24px', borderRadius: '6px', fontWeight: 600, fontSize: '14px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>Agregar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Expediente Modal */}
+      {isExpedienteModalOpen && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.4)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '20px'
+        }}>
+          <div className="calendar-card animate-fade-in" style={{
+            width: '100%',
+            maxWidth: '500px',
+            backgroundColor: 'var(--bg-card)',
+            borderRadius: '8px',
+            padding: '24px',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.15)'
+          }}>
+            <h2 style={{ margin: '0 0 4px 0', fontSize: '18px', color: 'var(--text-primary)', fontWeight: 600 }}>
+              {expedienteSubTab === 'contactos' && 'Contacto responsable'}
+              {expedienteSubTab === 'direcciones' && 'Dirección'}
+              {expedienteSubTab === 'cuentas' && 'Cuenta bancaria'}
+              {expedienteSubTab === 'expediente' && 'Subir documento'}
+            </h2>
+            <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
+              {expedienteSubTab === 'contactos' && 'Contacto'}
+              {expedienteSubTab === 'direcciones' && 'Dirección'}
+              {expedienteSubTab === 'cuentas' && 'Cuentas bancarias'}
+              {expedienteSubTab === 'expediente' && 'Expediente digital'}
+            </p>
+
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const newItem = { id: editingItemId || Date.now().toString(), ...expedienteFormData };
+              if (expedienteSubTab === 'contactos') {
+                if (editingItemId) setContactosList(prev => prev.map(i => i.id === editingItemId ? newItem : i));
+                else setContactosList(prev => [...prev, newItem]);
+              } else if (expedienteSubTab === 'direcciones') {
+                if (editingItemId) setDireccionesList(prev => prev.map(i => i.id === editingItemId ? newItem : i));
+                else setDireccionesList(prev => [...prev, newItem]);
+              } else if (expedienteSubTab === 'cuentas') {
+                if (editingItemId) setCuentasList(prev => prev.map(i => i.id === editingItemId ? newItem : i));
+                else setCuentasList(prev => [...prev, newItem]);
+              } else if (expedienteSubTab === 'expediente') {
+                if (editingItemId) setDocumentosList(prev => prev.map(i => i.id === editingItemId ? newItem : i));
+                else setDocumentosList(prev => [...prev, newItem]);
+              }
+              setIsExpedienteModalOpen(false);
+            }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+                {expedienteSubTab === 'contactos' && (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>Nombre *</label>
+                      <input type="text" value={expedienteFormData.nombre || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, nombre: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--color-blue-secondary)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Apellidos *</label>
+                      <input type="text" value={expedienteFormData.apellidos || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, apellidos: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Email *</label>
+                      <input type="email" value={expedienteFormData.email || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, email: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Teléfono *</label>
+                      <input type="tel" value={expedienteFormData.telefono || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, telefono: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                  </>
+                )}
+
+                {expedienteSubTab === 'direcciones' && (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>Calle *</label>
+                      <input type="text" value={expedienteFormData.calle || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, calle: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--color-blue-secondary)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>No. Exterior *</label>
+                      <input type="text" value={expedienteFormData.exterior || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, exterior: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--color-blue-secondary)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>No. Interior</label>
+                      <input type="text" value={expedienteFormData.interior || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, interior: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Colonia</label>
+                      <input type="text" value={expedienteFormData.colonia || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, colonia: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Municipio *</label>
+                      <input type="text" value={expedienteFormData.municipio || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, municipio: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Estado *</label>
+                      <input type="text" value={expedienteFormData.estado || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, estado: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>País *</label>
+                      <div style={{ position: 'relative' }}>
+                        <select value={expedienteFormData.pais || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, pais: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', appearance: 'none', outline: 'none' }} required>
+                          <option value="">---</option>
+                          <option value="MX">México</option>
+                        </select>
+                        <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-muted)', fontSize: '10px' }}>▼</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Código postal *</label>
+                      <input type="text" value={expedienteFormData.cp || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, cp: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-color)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required />
+                    </div>
+                  </>
+                )}
+
+                {expedienteSubTab === 'cuentas' && (
+                  <>
+                    {expedienteFormData.tipoCuenta === 'Completa' ? (
+                      /* Expanded Complete Account Fields */
+                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        {/* Titular */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'titular' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'titular' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Titular *</legend>
+                            <input
+                              type="text"
+                              required
+                              value={expedienteFormData.titular || ''}
+                              onFocus={() => setFocusedField('titular')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, titular: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* País */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'pais' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'pais' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>País *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.pais || 'México'}
+                                onFocus={() => setFocusedField('pais')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, pais: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="México">México</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Tipo de cuenta */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'tipoCuenta' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'tipoCuenta' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Tipo de cuenta *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.tipoCuenta || ''}
+                                onFocus={() => setFocusedField('tipoCuenta')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, tipoCuenta: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="">Seleccionar tipo...</option>
+                                <option value="Completa">Completa</option>
+                                <option value="Simple">Simple</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Banco */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'banco' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'banco' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Banco *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.banco || ''}
+                                onFocus={() => setFocusedField('banco')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, banco: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="">---</option>
+                                <option value="Banamex">Banamex</option>
+                                <option value="BBVA">BBVA</option>
+                                <option value="Santander">Santander</option>
+                                <option value="Citibanamex">Citibanamex</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Nombre de sucursal */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'nombreSucursal' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'nombreSucursal' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Nombre de sucursal *</legend>
+                            <input
+                              type="text"
+                              required
+                              value={expedienteFormData.nombreSucursal || ''}
+                              onFocus={() => setFocusedField('nombreSucursal')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, nombreSucursal: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* Número de sucursal */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'numeroSucursal' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'numeroSucursal' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Número de sucursal *</legend>
+                            <input
+                              type="text"
+                              required
+                              value={expedienteFormData.numeroSucursal || ''}
+                              onFocus={() => setFocusedField('numeroSucursal')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, numeroSucursal: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* Cuenta */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'cuenta' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'cuenta' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Cuenta *</legend>
+                            <input
+                              type="text"
+                              required
+                              value={expedienteFormData.cuenta || ''}
+                              onFocus={() => setFocusedField('cuenta')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, cuenta: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* CLABE */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'clabe' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 700, color: focusedField === 'clabe' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>CLABE *</legend>
+                            <input
+                              type="text"
+                              required
+                              value={expedienteFormData.clabe || ''}
+                              onFocus={() => setFocusedField('clabe')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, clabe: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* Seleccione una moneda */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'moneda' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'moneda' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Seleccione una moneda *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.moneda || 'MXN - Peso Mexicano'}
+                                onFocus={() => setFocusedField('moneda')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, moneda: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="MXN - Peso Mexicano">MXN - Peso Mexicano</option>
+                                <option value="USD - Dólar Americano">USD - Dólar Americano</option>
+                                <option value="EUR - Euro">EUR - Euro</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Referencia */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'referencia' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'referencia' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Referencia</legend>
+                            <input
+                              type="text"
+                              value={expedienteFormData.referencia || ''}
+                              onFocus={() => setFocusedField('referencia')}
+                              onBlur={() => setFocusedField(null)}
+                              onChange={(e) => setExpedienteFormData({ ...expedienteFormData, referencia: e.target.value })}
+                              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)' }}
+                            />
+                          </fieldset>
+                        </div>
+
+                        {/* Carátula */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'caratula' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'caratula' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Carátula *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <input
+                                type="text"
+                                readOnly
+                                required
+                                placeholder="Selecciona un archivo"
+                                value={expedienteFormData.caratulaName || ''}
+                                onFocus={() => setFocusedField('caratula')}
+                                onBlur={() => setFocusedField(null)}
+                                onClick={() => document.getElementById('caratula-file-input')?.click()}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', cursor: 'pointer' }}
+                              />
+                              <input
+                                id="caratula-file-input"
+                                type="file"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    setExpedienteFormData({ ...expedienteFormData, caratulaName: file.name });
+                                  }
+                                }}
+                                style={{ display: 'none' }}
+                              />
+                              <Paperclip
+                                size={18}
+                                onClick={() => document.getElementById('caratula-file-input')?.click()}
+                                style={{ color: 'var(--text-muted)', cursor: 'pointer' }}
+                              />
+                            </div>
+                          </fieldset>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Initial / Simple Account Fields (Only País, Tipo de Cuenta, Seleccione una moneda) */
+                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        {/* País */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'pais' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'pais' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>País *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.pais || ''}
+                                onFocus={() => setFocusedField('pais')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, pais: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="">---</option>
+                                <option value="México">México</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Tipo de cuenta */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'tipoCuenta' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'tipoCuenta' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Tipo de cuenta *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.tipoCuenta || ''}
+                                onFocus={() => setFocusedField('tipoCuenta')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, tipoCuenta: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="">---</option>
+                                <option value="Completa">Completa</option>
+                                <option value="Simple">Simple</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+
+                        {/* Seleccione una moneda */}
+                        <div style={{ position: 'relative' }}>
+                          <fieldset style={{ border: focusedField === 'moneda' ? '1.5px solid #0284c7' : '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 12px 8px 12px', margin: 0, transition: 'border-color 0.15s ease' }}>
+                            <legend style={{ fontSize: '11px', fontWeight: 600, color: focusedField === 'moneda' ? '#0284c7' : 'var(--text-secondary)', padding: '0 4px' }}>Seleccione una moneda *</legend>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <select
+                                required
+                                value={expedienteFormData.moneda || ''}
+                                onFocus={() => setFocusedField('moneda')}
+                                onBlur={() => setFocusedField(null)}
+                                onChange={(e) => setExpedienteFormData({ ...expedienteFormData, moneda: e.target.value })}
+                                style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', appearance: 'none', cursor: 'pointer' }}
+                              >
+                                <option value="">Seleccione una moneda *</option>
+                                <option value="MXN - Peso Mexicano">MXN - Peso Mexicano</option>
+                                <option value="USD - Dólar Americano">USD - Dólar Americano</option>
+                                <option value="EUR - Euro">EUR - Euro</option>
+                              </select>
+                              <span style={{ fontSize: '10px', color: 'var(--text-muted)', pointerEvents: 'none' }}>▼</span>
+                            </div>
+                          </fieldset>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {expedienteSubTab === 'expediente' && (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--color-blue-secondary)', fontWeight: 600 }}>Tipo de documento *</label>
+                      <select value={expedienteFormData.documento || ''} onChange={(e) => setExpedienteFormData({ ...expedienteFormData, documento: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--color-blue-secondary)', borderRadius: '4px', fontSize: '14px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', outline: 'none' }} required>
+                        <option value="">Seleccionar tipo...</option>
+                        <option value="Acta Constitutiva">Acta Constitutiva</option>
+                        <option value="Constancia de Situación Fiscal">Constancia de Situación Fiscal</option>
+                        <option value="Comprobante de Domicilio">Comprobante de Domicilio</option>
+                      </select>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>Archivo *</label>
+                      <div style={{ border: '1px dashed var(--border-color)', borderRadius: '4px', padding: '24px', textAlign: 'center', backgroundColor: 'var(--bg-secondary)', cursor: 'pointer' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--color-blue-secondary)' }}>Haz clic para seleccionar o arrastra el archivo aquí</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px', marginTop: '30px', alignItems: 'center' }}>
+                <button type="button" style={{ background: 'none', border: 'none', color: 'var(--color-blue-secondary)', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }} onClick={() => setIsExpedienteModalOpen(false)}>Cancelar</button>
+                <button type="submit" style={{ backgroundColor: 'var(--color-blue-secondary)', border: 'none', color: '#ffffff', padding: '10px 24px', borderRadius: '4px', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}>Agregar</button>
               </div>
             </form>
           </div>
